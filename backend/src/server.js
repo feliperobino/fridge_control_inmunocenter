@@ -2,6 +2,7 @@ import 'dotenv/config';
 import app from './app.js';
 import { reloadReportSchedules } from './services/report-scheduler.service.js';
 import { initRetentionScheduler } from './services/retention.service.js'; // <-- Importado
+import { initAlarmNotificationScheduler } from './services/alarm-notification-scheduler.service.js';
 import prisma from './config/prisma.js';
 
 const PORT = process.env.PORT || 3000;
@@ -28,6 +29,7 @@ async function start() {
     });
 
     initRetentionScheduler(); // <-- Inicializado
+    initAlarmNotificationScheduler();
   });
 }
 

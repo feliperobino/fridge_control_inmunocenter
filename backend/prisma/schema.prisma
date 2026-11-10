@@ -110,6 +110,18 @@ model AlarmEvent {
   resolvedAt DateTime?
   notified   Boolean   @default(false)
   createdAt  DateTime  @default(now())
+  notifications AlarmNotification[]
+}
+
+model AlarmNotification {
+  id          String     @id @default(uuid())
+  alarmEvent  AlarmEvent @relation(fields: [alarmEventId], references: [id], onDelete: Cascade)
+  alarmEventId String
+  stageMinute Int
+  sentAt      DateTime   @default(now())
+
+  @@unique([alarmEventId, stageMinute])
+  @@index([alarmEventId])
 }
 
 model ReportSchedule {

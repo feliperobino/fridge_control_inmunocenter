@@ -91,15 +91,21 @@ async function processSingleReading({ modbusSlaveId, temperature, humidity, reco
 
   const [createdAlarms, resolvedAlarms] = await Promise.all([
     Promise.all(
-      alarmTransitions.create.map((alarmEvent) =>
-        prisma.alarmEvent.create({
-          data: {
-            fridgeId: fridge.id,
-            type: alarmEvent.type,
-            startedAt: new Date(alarmEvent.startedAt)
-          }
-        })
-      )
+      alarmTransitions.create.map(async (alarmEvent) => {
+        try {
+          return await prisma.alarmEvent.create({
+            data: {
+              fridgeId: fridge.id,
+              type: alarmEvent.type,
+              startedAt: new Date(alarmEvent.startedAt)
+            }
+          });
+        } catch (error) {
+          if (error?.code !== 'P2002') throw error;
+
+          return null;
+        }
+      })
     ),
     Promise.all(
       alarmTransitions.close.map((alarmEvent) =>
@@ -110,15 +116,31 @@ async function processSingleReading({ modbusSlaveId, temperature, humidity, reco
       )
     )
   ]);
+  const actualCreatedAlarms = createdAlarms.filter(Boolean);
 
   await Promise.all(
-    createdAlarms.map(async (alarm) => {
+    actualCreatedAlarms.map(async (alarm) => {
+      let notificationSent = false;
       try {
+        await prisma.alarmNotification.create({
+          data: { alarmEventId: alarm.id, stageMinute: 0 }
+        });
         const notification = await notifyAlarmCreated({ alarm, fridge, reading: { ...reading, receivedAt } });
         if (notification.sent) {
+          notificationSent = true;
           await prisma.alarmEvent.update({ where: { id: alarm.id }, data: { notified: true } });
+        } else {
+          await prisma.alarmNotification.delete({
+            where: { alarmEventId_stageMinute: { alarmEventId: alarm.id, stageMinute: 0 } }
+          });
         }
       } catch (error) {
+        if (error?.code === 'P2002') return;
+        if (!notificationSent) {
+          await prisma.alarmNotification.deleteMany({
+            where: { alarmEventId: alarm.id, stageMinute: 0 }
+          });
+        }
         console.error(`Alarm notification failed for ${alarm.id}`, error);
       }
     })
@@ -139,7 +161,7 @@ async function processSingleReading({ modbusSlaveId, temperature, humidity, reco
   return {
     fridgeId: fridge.id,
     readingId: reading.id,
-    createdAlarms: createdAlarms.map((alarm) => ({ ...alarm, ...alarmContext })),
+    createdAlarms: actualCreatedAlarms.map((alarm) => ({ ...alarm, ...alarmContext })),
     resolvedAlarms: resolvedAlarms.map((alarm) => ({ ...alarm, ...alarmContext }))
   };
 }

@@ -9,6 +9,7 @@ refrigeradores, alimentada por un logger Modbus (Teltonika TRB245 + sensores XY-
 - 🔴 **Actualización en vivo** del dashboard vía Server-Sent Events: cada ráfaga de ingesta procesada notifica al frontend una sola vez, sin necesidad de refrescar la página.
 - 📊 **Dashboard y Detalle Avanzado** con histórico continuo de 00:00 a 24:00 horas, visibilidad de series conmutables, métricas de % Time In Range (TIR) y líneas de valores extremos ($T_{max}$ y $T_{min}$) calculados sobre la curva promediada.
 - 🚨 **Alarmas por sostenimiento** (≥20 min fuera de rango) registradas con inicio/fin.
+- 📧 **Notificaciones escalonadas de alarma**: aviso inicial, recordatorios a los 5, 10, 20, 30, 40 y 50 minutos, y último aviso a los 60 minutos; sin envíos posteriores para el mismo evento.
 - 📅 **Reportes programados** (cron) y exportación de informes PDF institucionales de 2 páginas con gráficos y estadísticas globales mensuales.
 - 📤 **Exportación on-demand** a CSV, Excel y PDF desde el dashboard.
 - 👤 **Usuarios** con 2 roles: `admin` (gestiona todo) y `user` (solo lectura + export).
@@ -139,6 +140,18 @@ docker compose up --build
 * Frontend: http://localhost:5173
 * Backend API: http://localhost:3000
 * Postgres: localhost:5432
+
+### Notificaciones de alarmas
+
+Las alarmas sostenidas envían como máximo ocho correos por evento: inmediatamente al
+crearse y luego a los 5, 10, 20, 30, 40, 50 y 60 minutos. Los avisos se persisten
+individualmente para evitar duplicados ante ingestas concurrentes o reinicios del backend,
+y se envían con prioridad alta. La configuración está disponible mediante:
+
+```text
+ALARM_NOTIFICATION_SCHEDULE_MINUTES=0,5,10,20,30,40,50,60
+ALARM_NOTIFICATION_INTERVAL_MINUTES=1
+```
 
 ---
 
