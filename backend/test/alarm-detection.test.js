@@ -48,7 +48,7 @@ describe('evaluateAlarmTransitions', () => {
     expect(result.close).toEqual([]);
   });
 
-  it('does not create an alarm when noise keeps the average in range', () => {
+  it('does not create an alarm when an in-range reading interrupts the 20-minute streak', () => {
     const readings = [
       makeReading(0, { temperature: 9, humidity: 50 }),
       makeReading(10, { temperature: 9, humidity: 50 }),
@@ -62,7 +62,7 @@ describe('evaluateAlarmTransitions', () => {
     expect(result.close).toEqual([]);
   });
 
-  it('creates an alarm when the 20-minute average is outside the configured range', () => {
+  it('does not create an alarm when an in-range reading occurs within the window', () => {
     const readings = [
       makeReading(0, { temperature: 9, humidity: 50 }),
       makeReading(10, { temperature: 9, humidity: 50 }),
@@ -72,15 +72,10 @@ describe('evaluateAlarmTransitions', () => {
 
     const result = evaluateAlarmTransitions({ fridge, readings, openAlarmEvents: [] });
 
-    expect(result.create).toEqual([
-      {
-        type: 'TEMP_HIGH',
-        startedAt: readings[0].recordedAt.toISOString()
-      }
-    ]);
+    expect(result.create).toEqual([]);
   });
 
-  it('creates an alarm when at least 90 percent of the 20-minute window is outside', () => {
+  it('does not create an alarm when 90 percent of the window is outside but one reading is in range', () => {
     const readings = [
       makeReading(0, { temperature: 9, humidity: 50 }),
       makeReading(2, { temperature: 9, humidity: 50 }),
@@ -97,12 +92,7 @@ describe('evaluateAlarmTransitions', () => {
 
     const result = evaluateAlarmTransitions({ fridge, readings, openAlarmEvents: [] });
 
-    expect(result.create).toEqual([
-      {
-        type: 'TEMP_HIGH',
-        startedAt: readings[0].recordedAt.toISOString()
-      }
-    ]);
+    expect(result.create).toEqual([]);
   });
 
   it('closes an open alarm when the current reading returns to range', () => {

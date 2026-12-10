@@ -144,9 +144,12 @@ docker compose up --build
 ### Notificaciones de alarmas
 
 Las alarmas sostenidas envían como máximo ocho correos por evento: inmediatamente al
-crearse y luego a los 5, 10, 20, 30, 40, 50 y 60 minutos. Los avisos se persisten
-individualmente para evitar duplicados ante ingestas concurrentes o reinicios del backend,
-y se envían con prioridad alta. La configuración está disponible mediante:
+crearse y luego a los 5, 10, 20, 30, 40, 50 y 60 minutos. Cada etapa se reclama en la base
+de datos antes del envío para evitar duplicados entre instancias o reinicios; si SMTP devuelve
+un error ambiguo, la etapa no se reintenta para evitar reenviar un correo que pudo haber sido
+aceptado por el servidor. Las alarmas requieren 20 minutos continuos fuera de rango; una
+lectura dentro del rango interrumpe ese período. Los correos se envían con prioridad alta.
+La configuración está disponible mediante:
 
 ```text
 ALARM_NOTIFICATION_SCHEDULE_MINUTES=0,5,10,20,30,40,50,60

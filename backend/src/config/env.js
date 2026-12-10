@@ -3,11 +3,22 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const DEFAULT_ALARM_NOTIFICATION_SCHEDULE = [0, 5, 10, 20, 30, 40, 50, 60];
-const configuredAlarmSchedule = (process.env.ALARM_NOTIFICATION_SCHEDULE_MINUTES || '')
-  .split(',')
-  .filter((value) => value.trim() !== '')
-  .map((value) => Number(value.trim()))
-  .filter((value) => Number.isInteger(value) && value >= 0);
+
+export function normalizeAlarmNotificationSchedule(value) {
+  const stages = String(value || '')
+    .split(',')
+    .filter((stage) => stage.trim() !== '')
+    .map((stage) => Number(stage.trim()))
+    .filter((stage) => Number.isInteger(stage) && stage >= 0 && stage <= 60);
+
+  if (stages.length === 0) {
+    return [...DEFAULT_ALARM_NOTIFICATION_SCHEDULE];
+  }
+
+  return [...new Set([0, ...stages])]
+    .sort((a, b) => a - b)
+    .slice(0, DEFAULT_ALARM_NOTIFICATION_SCHEDULE.length);
+}
 
 export const env = {
   port: process.env.PORT || 3000,
@@ -24,9 +35,9 @@ export const env = {
   timezone: process.env.TZ || 'UTC',
   ingestTimezone: process.env.INGEST_TIMEZONE || process.env.TZ || 'America/Santiago',
   readingRetentionMonths: Number(process.env.READING_RETENTION_MONTHS || 24),
-  alarmNotificationScheduleMinutes: configuredAlarmSchedule.length > 0
-    ? configuredAlarmSchedule
-    : DEFAULT_ALARM_NOTIFICATION_SCHEDULE,
+  alarmNotificationScheduleMinutes: normalizeAlarmNotificationSchedule(
+    process.env.ALARM_NOTIFICATION_SCHEDULE_MINUTES
+  ),
   alarmNotificationIntervalMinutes: Number(process.env.ALARM_NOTIFICATION_INTERVAL_MINUTES || 1)
 };
 

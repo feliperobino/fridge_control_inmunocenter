@@ -22,7 +22,6 @@ const ALARM_RULES = [
 ];
 
 const TWENTY_MINUTES_MS = 20 * 60 * 1000;
-const OUT_OF_RANGE_RATIO_THRESHOLD = 0.9;
 
 function toTime(value) {
   return new Date(value).getTime();
@@ -70,11 +69,7 @@ function qualifiesForAlarm(readings, fridge, rule, currentReading) {
     return false;
   }
 
-  const values = evaluationWindow.map((reading) => Number(reading[rule.field]));
-  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const outsideCount = evaluationWindow.filter((reading) => isOutsideRange(reading, fridge, rule)).length;
-
-  return rule.isOutside(average, fridge) || outsideCount / evaluationWindow.length >= OUT_OF_RANGE_RATIO_THRESHOLD;
+  return evaluationWindow.every((reading) => isOutsideRange(reading, fridge, rule));
 }
 
 export function evaluateAlarmTransitions({ fridge, readings, openAlarmEvents = [], now = new Date() }) {

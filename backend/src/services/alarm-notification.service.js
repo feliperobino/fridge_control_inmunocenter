@@ -66,8 +66,34 @@ export async function notifyAlarmStage({ alarm, fridge, reading, stageMinute }) 
   return { sent: true };
 }
 
+async function claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute }) {
+  let claim;
+  try {
+    claim = await prisma.alarmNotification.create({
+      data: { alarmEventId: alarm.id, stageMinute }
+    });
+  } catch (error) {
+    if (error?.code === 'P2002') {
+      return { sent: false, reason: 'already-claimed' };
+    }
+    throw error;
+  }
+
+  const notification = await notifyAlarmStage({ alarm, fridge, reading, stageMinute });
+  if (!notification.sent) {
+    await prisma.alarmNotification.delete({ where: { id: claim.id } });
+    return notification;
+  }
+
+  if (stageMinute === 0) {
+    await prisma.alarmEvent.update({ where: { id: alarm.id }, data: { notified: true } });
+  }
+
+  return notification;
+}
+
 export async function notifyAlarmCreated({ alarm, fridge, reading }) {
-  return notifyAlarmStage({ alarm, fridge, reading, stageMinute: 0 });
+  return claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute: 0 });
 }
 
 export async function processDueAlarmNotifications(now = new Date()) {
@@ -96,43 +122,16 @@ export async function processDueAlarmNotifications(now = new Date()) {
     });
     if (!reading) continue;
 
-    let claim;
-    let notificationSent = false;
     try {
-      claim = await prisma.alarmNotification.create({
-        data: { alarmEventId: alarm.id, stageMinute }
-      }).catch((error) => {
-        if (error?.code === 'P2002') return null;
-        throw error;
-      });
-
-      if (!claim) continue;
-
-      const notification = await notifyAlarmStage({
+      const notification = await claimAndSendAlarmStage({
         alarm,
         fridge: alarm.fridge,
         reading,
         stageMinute
       });
 
-      if (!notification.sent) {
-        await prisma.alarmNotification.delete({ where: { id: claim.id } });
-        continue;
-      }
-      notificationSent = true;
-      if (stageMinute === 0) {
-        await prisma.alarmEvent.update({ where: { id: alarm.id }, data: { notified: true } });
-      }
-      processed += 1;
+      if (notification.sent) processed += 1;
     } catch (error) {
-      if (error?.code === 'P2002') continue;
-      if (claim && !notificationSent) {
-        try {
-          await prisma.alarmNotification.delete({ where: { id: claim.id } });
-        } catch (cleanupError) {
-          console.error(`Failed to release alarm notification claim ${claim.id}`, cleanupError);
-        }
-      }
       console.error(`Alarm notification failed for ${alarm.id} stage ${stageMinute}`, error);
     }
   }

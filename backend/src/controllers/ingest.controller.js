@@ -120,27 +120,9 @@ async function processSingleReading({ modbusSlaveId, temperature, humidity, reco
 
   await Promise.all(
     actualCreatedAlarms.map(async (alarm) => {
-      let notificationSent = false;
       try {
-        await prisma.alarmNotification.create({
-          data: { alarmEventId: alarm.id, stageMinute: 0 }
-        });
-        const notification = await notifyAlarmCreated({ alarm, fridge, reading: { ...reading, receivedAt } });
-        if (notification.sent) {
-          notificationSent = true;
-          await prisma.alarmEvent.update({ where: { id: alarm.id }, data: { notified: true } });
-        } else {
-          await prisma.alarmNotification.delete({
-            where: { alarmEventId_stageMinute: { alarmEventId: alarm.id, stageMinute: 0 } }
-          });
-        }
+        await notifyAlarmCreated({ alarm, fridge, reading: { ...reading, receivedAt } });
       } catch (error) {
-        if (error?.code === 'P2002') return;
-        if (!notificationSent) {
-          await prisma.alarmNotification.deleteMany({
-            where: { alarmEventId: alarm.id, stageMinute: 0 }
-          });
-        }
         console.error(`Alarm notification failed for ${alarm.id}`, error);
       }
     })
