@@ -27,11 +27,13 @@ function getStageLabel(stageMinute) {
   return `Recordatorio (${stageMinute} minutos)`;
 }
 
-export async function notifyAlarmStage({ alarm, fridge, reading, stageMinute }) {
-  const recipients = await prisma.alarmRecipient.findMany({
-    where: { active: true },
-    select: { email: true }
-  });
+export async function notifyAlarmStage({ alarm, fridge, reading, stageMinute, recipientEmails }) {
+  const recipients = recipientEmails
+    ? recipientEmails.map((email) => ({ email }))
+    : await prisma.alarmRecipient.findMany({
+      where: { active: true },
+      select: { email: true }
+    });
 
   if (recipients.length === 0) {
     return { sent: false, reason: 'no-active-recipients' };
@@ -66,7 +68,7 @@ export async function notifyAlarmStage({ alarm, fridge, reading, stageMinute }) 
   return { sent: true };
 }
 
-async function claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute }) {
+async function claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute, recipientEmails }) {
   let claim;
   try {
     claim = await prisma.alarmNotification.create({
@@ -79,7 +81,13 @@ async function claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute }) {
     throw error;
   }
 
-  const notification = await notifyAlarmStage({ alarm, fridge, reading, stageMinute });
+  const notification = await notifyAlarmStage({
+    alarm,
+    fridge,
+    reading,
+    stageMinute,
+    recipientEmails
+  });
   if (!notification.sent) {
     await prisma.alarmNotification.delete({ where: { id: claim.id } });
     return notification;
@@ -92,13 +100,19 @@ async function claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute }) {
   return notification;
 }
 
-export async function notifyAlarmCreated({ alarm, fridge, reading }) {
-  return claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute: 0 });
+export async function notifyAlarmCreated({ alarm, fridge, reading, recipientEmails }) {
+  return claimAndSendAlarmStage({ alarm, fridge, reading, stageMinute: 0, recipientEmails });
 }
 
-export async function processDueAlarmNotifications(now = new Date()) {
+export async function processDueAlarmNotifications(now = new Date(), {
+  alarmEventId,
+  recipientEmails
+} = {}) {
   const alarms = await prisma.alarmEvent.findMany({
-    where: { resolvedAt: null },
+    where: {
+      resolvedAt: null,
+      ...(alarmEventId ? { id: alarmEventId } : {})
+    },
     include: {
       fridge: true,
       notifications: { select: { stageMinute: true } }
@@ -127,7 +141,8 @@ export async function processDueAlarmNotifications(now = new Date()) {
         alarm,
         fridge: alarm.fridge,
         reading,
-        stageMinute
+        stageMinute,
+        recipientEmails
       });
 
       if (notification.sent) processed += 1;

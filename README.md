@@ -156,6 +156,18 @@ ALARM_NOTIFICATION_SCHEDULE_MINUTES=0,5,10,20,30,40,50,60
 ALARM_NOTIFICATION_INTERVAL_MINUTES=1
 ```
 
+Para validar el capper contra SMTP real, configura `DATABASE_URL` y las variables SMTP en
+el entorno del backend y ejecuta desde `backend/`:
+
+```bash
+npm run test:alarm-mail-live -- --send-live
+```
+
+El comando siempre envía únicamente a `sistemas@inmunocenter.cl`, crea y limpia una alarma
+temporal, repite 30 intentos de la etapa inicial para comprobar que la reserva los bloquee
+y procesa las etapas vencidas usando el capper real. La opción `--send-live` es obligatoria;
+el comando puede enviar hasta ocho correos reales por ejecución.
+
 ---
 
 ## ✅ Funcionalidades Implementadas

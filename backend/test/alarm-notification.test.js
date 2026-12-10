@@ -15,7 +15,10 @@ vi.mock('../src/services/mailer.service.js', () => ({
 
 import prisma from '../src/config/prisma.js';
 import { normalizeAlarmNotificationSchedule, default as env } from '../src/config/env.js';
-import { notifyAlarmCreated } from '../src/services/alarm-notification.service.js';
+import {
+  notifyAlarmCreated,
+  processDueAlarmNotifications
+} from '../src/services/alarm-notification.service.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -74,5 +77,53 @@ describe('alarm notification schedule', () => {
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(prisma.alarmNotification.delete).not.toHaveBeenCalled();
+  });
+
+  it('sends a test notification only to the explicitly supplied recipient', async () => {
+    prisma.alarmNotification.create.mockResolvedValue({ id: 'claim-1' });
+    const { sendEmail } = await import('../src/services/mailer.service.js');
+    sendEmail.mockResolvedValue({ messageId: 'test-message' });
+
+    await notifyAlarmCreated({
+      alarm: {
+        id: 'alarm-2',
+        type: 'TEMP_HIGH',
+        startedAt: new Date('2026-08-07T12:00:00.000Z')
+      },
+      fridge: {
+        name: 'Fridge 1',
+        location: 'Lab',
+        tempMin: 2,
+        tempMax: 8,
+        humMin: 20,
+        humMax: 90
+      },
+      reading: {
+        temperature: 9,
+        humidity: 50,
+        recordedAt: new Date('2026-08-07T12:00:00.000Z')
+      },
+      recipientEmails: ['sistemas@inmunocenter.cl']
+    });
+
+    expect(prisma.alarmRecipient.findMany).not.toHaveBeenCalled();
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: ['sistemas@inmunocenter.cl'] })
+    );
+  });
+
+  it('can scope scheduled test notifications to one alarm event', async () => {
+    prisma.alarmEvent.findMany.mockResolvedValue([]);
+
+    await processDueAlarmNotifications(new Date(), {
+      alarmEventId: 'alarm-test',
+      recipientEmails: ['sistemas@inmunocenter.cl']
+    });
+
+    expect(prisma.alarmEvent.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { resolvedAt: null, id: 'alarm-test' }
+      })
+    );
   });
 });
