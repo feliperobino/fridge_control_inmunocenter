@@ -192,6 +192,8 @@ describe('report schedules', () => {
     expect(sendReportEmail).toHaveBeenCalledWith(
       expect.objectContaining({
         to: ['ops@example.com'],
+        source: 'report',
+        dedupeKey: expect.stringMatching(/^report:schedule-1:/),
         attachments: [
           expect.objectContaining({
             filename: 'report.csv',

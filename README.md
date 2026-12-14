@@ -143,30 +143,49 @@ docker compose up --build
 
 ### Notificaciones de alarmas
 
-Las alarmas sostenidas envían como máximo ocho correos por evento: inmediatamente al
-crearse y luego a los 5, 10, 20, 30, 40, 50 y 60 minutos. Cada etapa se reclama en la base
-de datos antes del envío para evitar duplicados entre instancias o reinicios; si SMTP devuelve
-un error ambiguo, la etapa no se reintenta para evitar reenviar un correo que pudo haber sido
-aceptado por el servidor. Las alarmas requieren 20 minutos continuos fuera de rango; una
-lectura dentro del rango interrumpe ese período. Los correos se envían con prioridad alta.
-La configuración está disponible mediante:
+Las alarmas sostenidas tienen hasta ocho etapas por evento: al crearse y luego a los 5, 10,
+20, 30, 40, 50 y 60 minutos. Además, todos los correos de alarmas, reportes y otros envíos
+del backend comparten un tope global e inalterable en runtime de **10 destinatarios por
+ventana móvil de una hora y 30 por ventana móvil de 24 horas**. Cada dirección única cuenta
+como un envío, incluso si varias direcciones van en un mismo mensaje. Al alcanzar un tope,
+el envío se descarta y queda auditado; no se acumula ni se reintenta.
+
+La reserva se serializa en PostgreSQL y cuenta antes de contactar SMTP, por lo que también
+incluye intentos concurrentes, fallidos o ambiguos y se aplica entre réplicas conectadas a la
+misma base de datos. Cada ejecución de reporte tiene una clave única por minuto para impedir
+que dos réplicas envíen el mismo reporte. Si SMTP devuelve un error ambiguo, la reserva se
+mantiene: se prioriza no duplicar, aunque el correo podría no haber llegado. Una caída de
+PostgreSQL bloquea el envío (fail closed). Las alarmas requieren 20 minutos continuos fuera
+de rango; una lectura dentro del rango interrumpe ese período. Los correos se envían con
+prioridad alta.
+
+Las etapas de alarma se configuran mediante:
 
 ```text
 ALARM_NOTIFICATION_SCHEDULE_MINUTES=0,5,10,20,30,40,50,60
 ALARM_NOTIFICATION_INTERVAL_MINUTES=1
 ```
 
-Para validar el capper contra SMTP real, configura `DATABASE_URL` y las variables SMTP en
-el entorno del backend y ejecuta desde `backend/`:
+En producción, actualiza el código y reconstruye el backend. El comando de inicio de
+`docker-compose.prod.yml` aplica la nueva migración antes de arrancar la app:
 
 ```bash
-npm run test:alarm-mail-live -- --send-live
+docker compose -f docker-compose.prod.yml up -d --build backend
+```
+
+Para validar el capper contra SMTP real en producción, reconstruye el servicio backend para
+incluir el script y ejecútalo dentro del contenedor. Desde la raíz del repositorio:
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build backend
+docker compose -f docker-compose.prod.yml exec backend npm run test:alarm-mail-live -- --send-live
 ```
 
 El comando siempre envía únicamente a `sistemas@inmunocenter.cl`, crea y limpia una alarma
 temporal, repite 30 intentos de la etapa inicial para comprobar que la reserva los bloquee
-y procesa las etapas vencidas usando el capper real. La opción `--send-live` es obligatoria;
-el comando puede enviar hasta ocho correos reales por ejecución.
+y procesa las etapas vencidas usando el capper real. `DATABASE_URL` y las variables SMTP se
+toman de la configuración del contenedor. La opción `--send-live` es obligatoria; el comando
+puede enviar hasta ocho correos reales por ejecución.
 
 ---
 

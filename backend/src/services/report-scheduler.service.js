@@ -102,7 +102,9 @@ export async function executeReportSchedule(schedule, now = new Date()) {
     to: schedule.recipients,
     subject: `Reporte ${schedule.name}`,
     text: `Adjunto encontrará el reporte programado: ${schedule.name}`,
-    attachments: [attachment]
+    attachments: [attachment],
+    source: 'report',
+    dedupeKey: `report:${schedule.id}:${Math.floor(now.getTime() / 60000)}`
   });
 
   return { from, to, attachment };

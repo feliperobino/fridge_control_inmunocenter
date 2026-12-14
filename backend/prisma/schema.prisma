@@ -28,6 +28,13 @@ enum ReportFormat {
   PDF
 }
 
+enum EmailSendStatus {
+  RESERVED
+  SENT
+  FAILED
+  BLOCKED
+}
+
 model User {
   id              String            @id @default(uuid())
   email           String            @unique
@@ -122,6 +129,17 @@ model AlarmNotification {
 
   @@unique([alarmEventId, stageMinute])
   @@index([alarmEventId])
+}
+
+model EmailSendAttempt {
+  id             String          @id @default(uuid())
+  dedupeKey      String          @unique
+  source         String
+  recipientCount Int
+  status         EmailSendStatus @default(RESERVED)
+  createdAt      DateTime        @default(now())
+
+  @@index([createdAt, status])
 }
 
 model ReportSchedule {

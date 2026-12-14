@@ -50,6 +50,8 @@ export async function notifyAlarmStage({ alarm, fridge, reading, stageMinute, re
     to: recipients.map(({ email }) => email),
     subject: `[${label}] ${fridge.name} - ${variable}`,
     priority: 'high',
+    source: 'alarm',
+    dedupeKey: `alarm:${alarm.id}:stage:${stageMinute}`,
     text: [
       `${label} en Fridge Monitor.`,
       '',
