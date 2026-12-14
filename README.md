@@ -181,6 +181,9 @@ docker compose -f docker-compose.prod.yml up -d --build backend
 docker compose -f docker-compose.prod.yml exec backend npm run test:alarm-mail-live -- --send-live
 ```
 
+Si la terminal está dentro de `backend/`, usa `-f ../docker-compose.prod.yml` en los
+comandos de Compose; el archivo Compose está en la raíz del repositorio.
+
 El comando siempre envía únicamente a `sistemas@inmunocenter.cl`, crea y limpia una alarma
 temporal, repite 30 intentos de la etapa inicial para comprobar que la reserva los bloquee
 y procesa las etapas vencidas usando el capper real. `DATABASE_URL` y las variables SMTP se

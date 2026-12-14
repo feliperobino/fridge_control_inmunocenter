@@ -15,7 +15,12 @@ export async function reserveEmailCapacity({ source, dedupeKey, recipientCount }
 
   const reservationKey = dedupeKey || `email:${randomUUID()}`;
   const result = await prisma.$transaction(async (transaction) => {
-    await transaction.$queryRaw`SELECT pg_advisory_xact_lock(CAST(${EMAIL_SEND_LOCK_ID} AS BIGINT))`;
+    await transaction.$queryRaw`
+      WITH acquired AS MATERIALIZED (
+        SELECT pg_advisory_xact_lock(CAST(${EMAIL_SEND_LOCK_ID} AS BIGINT))
+      )
+      SELECT 1::INTEGER AS locked FROM acquired
+    `;
 
     const existing = await transaction.emailSendAttempt.findUnique({
       where: { dedupeKey: reservationKey },
